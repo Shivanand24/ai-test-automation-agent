@@ -1,37 +1,36 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { TestCase } from "./UserRepoList";
 
 import { Checkbox } from "../ui/checkbox";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 
-import {
-    RefreshCw,
-    SettingsIcon,
-    Play
-} from "lucide-react";
+import { RefreshCw, Play } from "lucide-react";
 import TestCaseSettingDialog from "./TestCaseSettingDialog";
 import TestCaseExecutionModel from "./TestCaseExecutionModel";
 
 type Props = {
     testCases: TestCase[];
+    defaultTargetDomain?: string;
     onReload: () => void;
 };
 
-function TestCaseList({ testCases, onReload }: Props) {
-
-    const [selectedTestCases, setSelectedTestCases] = useState<TestCase[]>([]);
+function TestCaseList({ testCases, defaultTargetDomain, onReload }: Props) {
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [isExecutionModelOpen, setIsExecutionModelOpen] = useState(false);
 
-    const handleSelectdedTestCase = (checked: boolean | string, testCase: TestCase) => {
+    const selectedTestCases = useMemo(
+        () => testCases.filter((tc) => selectedIds.includes(tc.id)),
+        [testCases, selectedIds]
+    );
 
-        if (checked) {
-            setSelectedTestCases((prev: any) => [...prev, testCase])
+    const handleSelectTestCase = (checked: boolean | string, testCase: TestCase) => {
+        if (checked === true) {
+            setSelectedIds((prev) => (prev.includes(testCase.id) ? prev : [...prev, testCase.id]));
         } else {
-            setSelectedTestCases((prev: any) => prev.filter((tc: any) => tc.id !== testCase.id))
+            setSelectedIds((prev) => prev.filter((id) => id !== testCase.id));
         }
-
-    }
+    };
 
     return (
         <div>
@@ -47,18 +46,19 @@ function TestCaseList({ testCases, onReload }: Props) {
             </div>
 
             <div className="border rounded-md mt-3">
-                {testCases.map((testCase, index) => (
+                {testCases.map((testCase) => (
                     <div
-                        key={index}
+                        key={testCase.id}
                         className="p-4 border-b flex items-center justify-between"
                     >
                         <div className="flex gap-3 items-center">
                             <Checkbox
-                                checked={selectedTestCases.some((tc: any) => tc.id === testCase.id)}
-                                onCheckedChange={(checked) => handleSelectdedTestCase(checked, testCase)} />
+                                checked={selectedIds.includes(testCase.id)}
+                                onCheckedChange={(checked) => handleSelectTestCase(checked, testCase)}
+                            />
 
                             <div>
-                                <h2 className="font-medium">
+                                <h2 className="font-medium text-gray-900">
                                     {testCase?.title}
                                 </h2>
 
@@ -73,11 +73,14 @@ function TestCaseList({ testCases, onReload }: Props) {
                                 {testCase?.type}
                             </Badge>
 
-                            {testCase?.status == 'failed' && <Badge variant={'destructive'} className='bg-red-600 text-white font-normal hover:bg-red-700'>{testCase?.status}</Badge>}
-                            {testCase?.status == 'passed' && <Badge className='bg-green-700 text-white font-normal hover:bg-green-800'>{testCase?.status}</Badge>}
-                            {testCase?.status == 'running' && <Badge className='bg-yellow-500 text-white font-normal hover:bg-yellow-600'>{testCase?.status}</Badge>}
-                            {(testCase?.status == 'generated' || testCase?.status == 'pending' || !testCase?.status) && <Badge className='bg-gray-100 text-gray-700 font-normal hover:bg-gray-200 capitalize'>{testCase?.status === 'generated' || !testCase?.status ? 'pending' : testCase?.status}</Badge>}
-
+                            {testCase?.status === 'failed' && <Badge variant="destructive" className="bg-red-600 text-white font-normal hover:bg-red-700">{testCase?.status}</Badge>}
+                            {testCase?.status === 'passed' && <Badge className="bg-green-700 text-white font-normal hover:bg-green-800">{testCase?.status}</Badge>}
+                            {testCase?.status === 'running' && <Badge className="bg-yellow-500 text-white font-normal hover:bg-yellow-600">{testCase?.status}</Badge>}
+                            {(testCase?.status === 'generated' || testCase?.status === 'pending' || !testCase?.status) && (
+                                <Badge className="bg-gray-100 text-gray-700 font-normal hover:bg-gray-200 capitalize">
+                                    {testCase?.status === 'generated' || !testCase?.status ? 'pending' : testCase?.status}
+                                </Badge>
+                            )}
 
                             <TestCaseSettingDialog testCase={testCase} setReload={onReload} />
                         </div>
@@ -86,8 +89,8 @@ function TestCaseList({ testCases, onReload }: Props) {
 
                 <div className="p-4 bg-gray-50 border-t flex items-center justify-between rounded-b-md">
                     <h2 className="font-medium text-gray-700">Run Selected Test Case</h2>
-                    <Button 
-                        disabled={selectedTestCases.length === 0} 
+                    <Button
+                        disabled={selectedTestCases.length === 0}
                         className="bg-green-700 hover:bg-green-800 text-white"
                         onClick={() => setIsExecutionModelOpen(true)}
                     >
@@ -97,12 +100,15 @@ function TestCaseList({ testCases, onReload }: Props) {
                 </div>
             </div>
 
-            <TestCaseExecutionModel 
-                isOpen={isExecutionModelOpen}
-                onOpenChange={setIsExecutionModelOpen}
-                selectedTestCases={selectedTestCases}
-                onReload={onReload}
-            />
+            {isExecutionModelOpen && (
+                <TestCaseExecutionModel
+                    isOpen={isExecutionModelOpen}
+                    onOpenChange={setIsExecutionModelOpen}
+                    selectedTestCases={selectedTestCases}
+                    defaultTargetDomain={defaultTargetDomain}
+                    onReload={onReload}
+                />
+            )}
         </div>
     );
 }

@@ -1,39 +1,18 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/db';
-import { users } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { getAuthenticatedDbUser } from '@/lib/auth';
 
-export async function POST(req: Request) {
+export async function POST() {
   try {
-    const { name, email } = await req.json();
+    const dbUser = await getAuthenticatedDbUser();
 
-    if (!email) {
-      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
+    if (!dbUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Check if user already exists
-    const existingUser = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, email))
-      .limit(1);
-
-    if (existingUser.length > 0) {
-      return NextResponse.json(existingUser[0]);
-    }
-
-    // Insert new user
-    const newUser = await db
-      .insert(users)
-      .values({
-        name,
-        email,
-      })
-      .returning();
-
-    return NextResponse.json(newUser[0]);
-  } catch (error: any) {
+    return NextResponse.json(dbUser);
+  } catch (error: unknown) {
     console.error('Error in /api/users:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Internal server error';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -1,37 +1,64 @@
 import { db } from "@/db";
 import { TestCasesTable } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { getAuthenticatedDbUser } from "@/lib/auth";
+import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
     try {
+        const dbUser = await getAuthenticatedDbUser();
+        if (!dbUser) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         const body = await req.json();
 
         // Support both nested testCase object or top-level properties
         const testCaseData = body.testCase || body;
         const testCaseId = body.testCaseId || body.id || testCaseData.id;
 
-        if (!testCaseId) {
-            return NextResponse.json({ error: "testCaseId is required" }, { status: 400 });
+        if (!testCaseId || !Number.isFinite(Number(testCaseId))) {
+            return NextResponse.json({ error: "Valid testCaseId is required" }, { status: 400 });
         }
 
-        const updateData: Record<string, any> = {};
+        const updateData: Partial<typeof TestCasesTable.$inferInsert> = {};
         if (testCaseData.title !== undefined) updateData.title = testCaseData.title;
         if (testCaseData.description !== undefined) updateData.description = testCaseData.description;
         if (testCaseData.targetRoute !== undefined) updateData.targetRoute = testCaseData.targetRoute;
         if (testCaseData.expectedResult !== undefined) updateData.expectedResult = testCaseData.expectedResult;
-        if (testCaseData.repoId !== undefined) updateData.repoId = testCaseData.repoId;
+        if (testCaseData.repoId !== undefined) updateData.repoId = String(testCaseData.repoId);
         if (testCaseData.targetDomain !== undefined) updateData.targetDomain = testCaseData.targetDomain;
+
+        // Clear cached script when test specification changes so next run stays synchronized
+        if (
+            testCaseData.title !== undefined ||
+            testCaseData.description !== undefined ||
+            testCaseData.targetRoute !== undefined ||
+            testCaseData.expectedResult !== undefined
+        ) {
+            updateData.browserbaseScript = null;
+            updateData.status = "generated";
+        }
 
         const result = await db
             .update(TestCasesTable)
             .set(updateData)
-            .where(eq(TestCasesTable.id, Number(testCaseId)))
+            .where(
+                and(
+                    eq(TestCasesTable.id, Number(testCaseId)),
+                    eq(TestCasesTable.userId, String(dbUser.id))
+                )
+            )
             .returning();
 
+        if (result.length === 0) {
+            return NextResponse.json({ error: "Test case not found" }, { status: 404 });
+        }
+
         return NextResponse.json(result);
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error updating test case settings:", error);
-        return NextResponse.json({ error: error.message || "Failed to update test case settings" }, { status: 500 });
+        const message = error instanceof Error ? error.message : "Failed to update test case settings";
+        return NextResponse.json({ error: message }, { status: 500 });
     }
 }

@@ -21,43 +21,46 @@ type Props = {
 }
 
 function RepoSettings({ repo, setReload }: Props) {
-
     const [isOpen, setIsOpen] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [repoSettings, setRepoSettings] = useState({
         targetDomain: repo?.targetDomain ?? '',
         globalInstruction: repo?.globalInstruction ?? ''
-    })
+    });
 
-    React.useEffect(() => {
-        setRepoSettings({
-            targetDomain: repo?.targetDomain ?? '',
-            globalInstruction: repo?.globalInstruction ?? ''
-        });
-    }, [repo]);
+    const handleOpenChange = (open: boolean) => {
+        if (open) {
+            setRepoSettings({
+                targetDomain: repo?.targetDomain ?? '',
+                globalInstruction: repo?.globalInstruction ?? ''
+            });
+        }
+        setIsOpen(open);
+    };
 
     const handleSave = async () => {
-        console.log(repoSettings);
-
-
-        const result = await axios.post('/api/user-repo/settings', {
-
-            repoId: repo.repoId,
-            id: repo.id,
-            userId: repo.userId,
-            targetDomain: repoSettings.targetDomain,
-            globalInstruction: repoSettings.globalInstruction
-
-        });
-
-        console.log(result?.data);
-        setIsOpen(false);
-        setReload?.();
-
+        try {
+            setSaving(true);
+            await axios.post('/api/user-repo/settings', {
+                repoId: repo.repoId,
+                id: repo.id,
+                userId: repo.userId,
+                targetDomain: repoSettings.targetDomain,
+                globalInstruction: repoSettings.globalInstruction
+            });
+            setIsOpen(false);
+            setReload?.();
+        } catch (error: unknown) {
+            console.error("Failed to save repo settings:", error);
+        } finally {
+            setSaving(false);
+        }
     }
+
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => setIsOpen(open)}>
+        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" className="text-gray-900">
                     <Settings2 className="h-4 w-4 mr-1" /> Project Configuration
                 </Button>
             </DialogTrigger>
@@ -98,9 +101,10 @@ function RepoSettings({ repo, setReload }: Props) {
                     <DialogClose asChild>
                         <Button variant="outline">Cancel</Button>
                     </DialogClose>
-                    <Button onClick={() => handleSave()}>Save Configuration</Button>
+                    <Button onClick={handleSave} disabled={saving}>
+                        {saving ? "Saving..." : "Save Configuration"}
+                    </Button>
                 </DialogFooter>
-
             </DialogContent>
         </Dialog>
     )

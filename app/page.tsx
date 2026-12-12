@@ -1,9 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import React, { useRef } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useUser, SignInButton } from "@clerk/nextjs";
 
 // ─── Feature cards data ───────────────────────────────────────────────────────
@@ -98,17 +96,7 @@ const codeLines = [
 
 export default function LandingPage() {
   const { isSignedIn } = useUser();
-  const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
-
-  // Redirect signed-in users directly to workspace
-  const handleConnect = () => {
-    if (isSignedIn) {
-      router.push("/workspace");
-    }
-    // If not signed in, the SignInButton wrapper handles it
-  };
 
   return (
     <div className="lp-root" style={{ position: "relative" }}>
@@ -176,7 +164,7 @@ export default function LandingPage() {
         padding: "80px 2rem 60px",
         position: "relative",
       }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto", width: "100%", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 60, alignItems: "center" }}>
+        <div className="hero-grid" style={{ maxWidth: 1100, margin: "0 auto", width: "100%", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 60, alignItems: "center" }}>
 
           {/* Left – copy */}
           <div className="fade-in-up">
@@ -586,6 +574,7 @@ export default function LandingPage() {
       <style>{`
         @media (max-width: 768px) {
           .hide-mobile { display: none !important; }
+          .hero-grid { grid-template-columns: 1fr !important; gap: 40px !important; }
         }
       `}</style>
     </div>

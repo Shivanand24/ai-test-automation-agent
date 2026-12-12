@@ -1,16 +1,28 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
+import { getAuthenticatedDbUser } from '@/lib/auth';
 
 export async function POST(req: Request) {
   try {
-    const { priceId } = await req.json();
+    const dbUser = await getAuthenticatedDbUser();
+    if (!dbUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { priceId, credits = 1000 } = await req.json();
 
     if (!priceId) {
       return NextResponse.json({ error: 'Missing priceId' }, { status: 400 });
     }
 
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    const parsedCredits = Number.isFinite(Number(credits)) && Number(credits) > 0
+      ? Math.floor(Number(credits))
+      : 1000;
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
+      customer_email: dbUser.email,
       line_items: [
         {
           price: priceId,
@@ -18,12 +30,17 @@ export async function POST(req: Request) {
         },
       ],
       mode: 'subscription',
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard?success=true`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard?canceled=true`,
+      metadata: {
+        userId: String(dbUser.id),
+        credits: String(parsedCredits),
+      },
+      success_url: `${appUrl}/workspace?success=true`,
+      cancel_url: `${appUrl}/workspace?canceled=true`,
     });
 
     return NextResponse.json({ sessionId: session.id, url: session.url });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Checkout failed';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
