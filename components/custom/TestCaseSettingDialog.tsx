@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { Button } from '../ui/button'
 import axios from 'axios'
 import { SettingsIcon } from 'lucide-react'
@@ -15,49 +15,55 @@ import {
 import { Textarea } from '../ui/textarea'
 import { TestCase } from './UserRepoList'
 
-type props = {
+type Props = {
     testCase?: TestCase
     setReload: () => void
 }
 
-function TestCaseSettingDialog({ testCase, setReload }: props) {
+function TestCaseSettingDialog({ testCase, setReload }: Props) {
+    const [isOpen, setIsOpen] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [formTestCase, setFormTestCase] = useState({
         title: testCase?.title || '',
         description: testCase?.description || '',
         targetRoute: testCase?.targetRoute || '',
         expectedResult: testCase?.expectedResult || '',
-    })
+    });
 
-    useEffect(() => {
-        if (testCase) {
+    const handleOpenChange = (open: boolean) => {
+        if (open && testCase) {
             setFormTestCase({
                 title: testCase.title || '',
                 description: testCase.description || '',
                 targetRoute: testCase.targetRoute || '',
                 expectedResult: testCase.expectedResult || '',
-            })
+            });
         }
-    }, [testCase])
+        setIsOpen(open);
+    };
 
     const handleChange = (field: string, value: string) => {
         setFormTestCase(prev => ({ ...prev, [field]: value }))
     }
 
-
     const updateCase = async () => {
         try {
-            const result = await axios.post('/api/test-cases/settings', {
+            setSaving(true);
+            await axios.post('/api/test-cases/settings', {
                 testCase: formTestCase,
                 testCaseId: testCase?.id
             });
-            console.log(result?.data);
+            setIsOpen(false);
             setReload();
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Failed to update test case:", error);
+        } finally {
+            setSaving(false);
         }
     }
+
     return (
-        <Dialog>
+        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 <Button size="icon" variant="outline">
                     <SettingsIcon className="h-4 w-4" />
@@ -116,11 +122,13 @@ function TestCaseSettingDialog({ testCase, setReload }: props) {
 
                 <DialogFooter>
                     <DialogClose asChild>
-                        <Button variant={'outline'}>
+                        <Button variant="outline">
                             Cancel
                         </Button>
                     </DialogClose>
-                    <Button onClick={updateCase}>Update Case</Button>
+                    <Button onClick={updateCase} disabled={saving}>
+                        {saving ? "Updating..." : "Update Case"}
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -128,5 +136,3 @@ function TestCaseSettingDialog({ testCase, setReload }: props) {
 }
 
 export default TestCaseSettingDialog
-
-

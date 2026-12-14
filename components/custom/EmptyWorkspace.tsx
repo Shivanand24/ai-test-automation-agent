@@ -5,7 +5,12 @@ import React from "react";
 import { Button } from "../ui/button";
 import { Link as LinkIcon } from "lucide-react";
 
-function EmptyWorkspace() {
+type EmptyWorkspaceProps = {
+    onAddRepo?: () => void;
+    isGithubConnected?: boolean;
+};
+
+function EmptyWorkspace({ onAddRepo, isGithubConnected }: EmptyWorkspaceProps) {
     return (
         <div className="flex flex-col mt-10 items-center justify-center">
             <Image
@@ -19,14 +24,15 @@ function EmptyWorkspace() {
                 No Repository Connected
             </h2>
 
-            <p className="text-center mx-10 text-gray-500">
-                Connect your GitHub account and add a repository to generate
-                and run test cases.
+            <p className="text-center mx-10 text-gray-400">
+                {isGithubConnected
+                    ? "Your GitHub account is connected. Add a repository to generate and run test cases."
+                    : "Connect your GitHub account and add a repository to generate and run test cases."}
             </p>
 
-            <Button className="mt-5">
+            <Button className="mt-5 cursor-pointer" onClick={onAddRepo}>
                 <LinkIcon className="h-4 w-4 mr-2" />
-                Connect Repository
+                {isGithubConnected ? "Add Repository" : "Connect Repository"}
             </Button>
         </div>
     );

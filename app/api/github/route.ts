@@ -1,22 +1,41 @@
+import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { redirect } from "next/navigation";
+import { getAuthenticatedClerkUserId } from "@/lib/auth";
+import { resolveGithubRedirectUri } from "@/lib/github";
 
 export async function GET(req: NextRequest) {
-    const clientId = process.env.GITHUB_CLIENT_ID;
-    const redirectUri = process.env.GITHUB_REDIRECT_URI;
+    const clerkUserId = await getAuthenticatedClerkUserId();
+    if (!clerkUserId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-    if (!clientId || !redirectUri) {
+    const clientId = process.env.GITHUB_CLIENT_ID?.trim();
+
+    if (!clientId) {
         return NextResponse.json(
-            { error: "GitHub OAuth Environment variables (GITHUB_CLIENT_ID / GITHUB_REDIRECT_URI) are missing on Vercel." },
+            { error: "GitHub OAuth Environment variable (GITHUB_CLIENT_ID) is missing." },
             { status: 500 }
         );
     }
+
+    const redirectUri = resolveGithubRedirectUri(req);
+
+    const state = crypto.randomUUID();
+    const cookieStore = await cookies();
+    cookieStore.set("gh_oauth_state", state, {
+        httpOnly: true,
+        secure: req.nextUrl.protocol === "https:",
+        maxAge: 60 * 10,
+        path: "/",
+        sameSite: "lax",
+    });
 
     const params = new URLSearchParams({
         client_id: clientId,
         redirect_uri: redirectUri,
         scope: "repo read:user",
+        state,
     });
 
-    redirect(`https://github.com/login/oauth/authorize?${params}`);
-}
+    return NextResponse.redirect(`https://github.com/login/oauth/authorize?${params}`);
+}

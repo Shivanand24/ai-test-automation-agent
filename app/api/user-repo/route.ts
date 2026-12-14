@@ -1,13 +1,18 @@
 import { db } from "@/db";
 import { userrepositories } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { getAuthenticatedDbUser } from "@/lib/auth";
+import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
     try {
+        const dbUser = await getAuthenticatedDbUser();
+        if (!dbUser) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         const {
             repoId,
-            userId,
             name,
             full_name,
             private_,
@@ -17,13 +22,29 @@ export async function POST(req: NextRequest) {
             owner,
         } = await req.json();
 
-        if (!userId) {
-            return NextResponse.json({ error: "User ID is required" }, { status: 400 });
+        const parsedRepoId = Number(repoId);
+        if (!repoId || !Number.isFinite(parsedRepoId)) {
+            return NextResponse.json({ error: "Valid Repo ID is required" }, { status: 400 });
+        }
+
+        const existing = await db
+            .select()
+            .from(userrepositories)
+            .where(
+                and(
+                    eq(userrepositories.userId, dbUser.id),
+                    eq(userrepositories.repoId, parsedRepoId)
+                )
+            )
+            .limit(1);
+
+        if (existing.length > 0) {
+            return NextResponse.json(existing[0]);
         }
 
         const result = await db.insert(userrepositories).values({
-            repoId: Number(repoId),
-            userId: Number(userId),
+            repoId: parsedRepoId,
+            userId: dbUser.id,
             name: name || "",
             fullName: full_name || "",
             private: private_ ? 1 : 0,
@@ -34,27 +55,26 @@ export async function POST(req: NextRequest) {
         }).returning();
 
         return NextResponse.json(result[0]);
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error in POST /api/user-repo:", error);
-        return NextResponse.json({ error: error.message || "Failed to save repository" }, { status: 500 });
+        const message = error instanceof Error ? error.message : "Failed to save repository";
+        return NextResponse.json({ error: message }, { status: 500 });
     }
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
     try {
-        const { searchParams } = new URL(req.url);
-        const userId = searchParams.get("userId");
-
-        if (!userId || userId === "undefined" || isNaN(Number(userId))) {
-            return NextResponse.json([]);
+        const dbUser = await getAuthenticatedDbUser();
+        if (!dbUser) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         const result = await db.select().from(userrepositories).where(
-            eq(userrepositories.userId, Number(userId))
+            eq(userrepositories.userId, dbUser.id)
         );
 
         return NextResponse.json(result);
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error in GET /api/user-repo:", error);
         return NextResponse.json([], { status: 200 });
     }
