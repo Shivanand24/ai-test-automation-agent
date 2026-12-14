@@ -15,7 +15,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing priceId' }, { status: 400 });
     }
 
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    const fallbackOrigin = req.headers.get('origin') || new URL(req.url).origin || 'http://localhost:3000';
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || fallbackOrigin).replace(/\/+$/, '');
     const parsedCredits = Number.isFinite(Number(credits)) && Number(credits) > 0
       ? Math.floor(Number(credits))
       : 1000;

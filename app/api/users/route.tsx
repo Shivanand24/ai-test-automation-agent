@@ -12,7 +12,15 @@ export async function POST() {
     return NextResponse.json(dbUser);
   } catch (error: unknown) {
     console.error('Error in /api/users:', error);
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    const errObj = error as {
+      message?: string;
+      cause?: { message?: string; sourceError?: { cause?: { message?: string } } };
+    };
+    const rootCause =
+      errObj?.cause?.sourceError?.cause?.message ||
+      errObj?.cause?.message ||
+      errObj?.message ||
+      'Internal server error';
+    return NextResponse.json({ error: rootCause }, { status: 500 });
   }
 }

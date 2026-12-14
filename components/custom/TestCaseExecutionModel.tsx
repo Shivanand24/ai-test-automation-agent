@@ -17,7 +17,7 @@ interface Props {
     onReload: () => void;
 }
 
-type QueueItem = TestCase & { queueStatus: 'Queued' | 'Running' | 'Passed' | 'Failed', logs?: string[] };
+type QueueItem = Omit<TestCase, 'logs'> & { queueStatus: 'Queued' | 'Running' | 'Passed' | 'Failed', logs?: string[] };
 
 export default function TestCaseExecutionModel({
     isOpen,

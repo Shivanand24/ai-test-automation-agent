@@ -46,6 +46,8 @@ async function runPlaywrightScriptInSandbox(
     assertHelper: (condition: boolean, message?: string) => void,
     customConsole: {
         log: (...args: unknown[]) => void;
+        info: (...args: unknown[]) => void;
+        debug: (...args: unknown[]) => void;
         error: (...args: unknown[]) => void;
         warn: (...args: unknown[]) => void;
     }
@@ -354,6 +356,8 @@ Just return the executable code.
 
         const customConsole = {
             log: (...args: unknown[]) => logs.push(formatLogArgs(args)),
+            info: (...args: unknown[]) => logs.push(formatLogArgs(args)),
+            debug: (...args: unknown[]) => logs.push(formatLogArgs(args)),
             error: (...args: unknown[]) => logs.push(`[ERROR] ${formatLogArgs(args)}`),
             warn: (...args: unknown[]) => logs.push(`[WARN] ${formatLogArgs(args)}`),
         };
@@ -445,7 +449,7 @@ Just return the executable code.
                 ? `https://www.browserbase.com/sessions/${session.id}`
                 : null;
 
-            // 10. Update DB Status to failed and deduct 1 credit
+            // 10. Update DB Status to failed and deduct 1 credit only if Browserbase session started
             await db
                 .update(TestCasesTable)
                 .set({
@@ -457,11 +461,17 @@ Just return the executable code.
                 })
                 .where(eq(TestCasesTable.id, testCase.id));
 
-            const [updatedUser] = await db
-                .update(users)
-                .set({ credits: sql`GREATEST(${users.credits} - 1, 0)` })
-                .where(eq(users.id, dbUser.id))
-                .returning({ credits: users.credits });
+            let remainingCredits = dbUser.credits;
+            if (session) {
+                const [updatedUser] = await db
+                    .update(users)
+                    .set({ credits: sql`GREATEST(${users.credits} - 1, 0)` })
+                    .where(eq(users.id, dbUser.id))
+                    .returning({ credits: users.credits });
+                if (typeof updatedUser?.credits === "number") {
+                    remainingCredits = updatedUser.credits;
+                }
+            }
 
             return NextResponse.json({
                 success: false,
@@ -471,7 +481,7 @@ Just return the executable code.
                 sessionUrl,
                 logs,
                 browserbaseScript: scriptText,
-                remainingCredits: updatedUser?.credits,
+                remainingCredits,
             });
         }
     } catch (error: unknown) {

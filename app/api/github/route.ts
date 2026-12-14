@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const cookieStore = await cookies();
     cookieStore.set("gh_oauth_state", state, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: req.nextUrl.protocol === "https:",
         maxAge: 60 * 10,
         path: "/",
         sameSite: "lax",

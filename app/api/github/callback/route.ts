@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
     // Store token in HTTP-only cookie
     response.cookies.set("gh_token", token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: req.nextUrl.protocol === "https:",
         maxAge: 60 * 60 * 24 * 30, // 30 days
         path: "/",
         sameSite: "lax",

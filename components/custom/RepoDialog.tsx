@@ -9,6 +9,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from '../ui/button'
+import { Badge } from '../ui/badge'
 import axios from 'axios'
 import { Input } from '../ui/input'
 import { UserDeatailContext } from '@/context/UserDeatailContext'
@@ -35,6 +36,7 @@ type RepoDialogProps = {
     onOpenChange: (open: boolean) => void;
     isGithubConnected: boolean;
     onConnectGithub: () => void;
+    addedRepoIds?: number[];
     setRefreshPage: (refresh: boolean) => void;
 };
 
@@ -43,6 +45,7 @@ function RepoDialog({
     onOpenChange,
     isGithubConnected,
     onConnectGithub,
+    addedRepoIds = [],
     setRefreshPage,
 }: RepoDialogProps) {
     const [repoList, setRepoList] = useState<Repo[]>([])
@@ -143,7 +146,7 @@ function RepoDialog({
             </Button>
 
             <Dialog open={isOpen} onOpenChange={onOpenChange}>
-                <DialogContent>
+                <DialogContent className="sm:max-w-lg overflow-hidden">
                     <DialogHeader>
                         <DialogTitle>Add Repository</DialogTitle>
                         <DialogDescription>
@@ -151,12 +154,17 @@ function RepoDialog({
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div>
+                    <div className="w-full min-w-0">
                         <Input
                             placeholder='Search Repos by name ..'
                             value={searchTerm}
                             onChange={(event) => setSearchTerm(event.target.value)}
                         />
+                        {!userDetails?.id && (
+                            <p className="text-xs text-amber-600 mt-2">
+                                Waiting for user profile database sync. If this persists, verify your database connection.
+                            </p>
+                        )}
                         {errorMsg && (
                             <div className="flex items-center justify-between mt-2">
                                 <p className="text-xs text-red-600">{errorMsg}</p>
@@ -171,25 +179,33 @@ function RepoDialog({
                             </div>
                         )}
                         {/* Repo list */}
-                        <ul className="max-h-60 overflow-y-auto border rounded-xl mt-4">
+                        <ul className="w-full max-h-60 overflow-y-auto overflow-x-hidden border rounded-xl mt-4">
                             {loadingRepos ? (
                                 <li className="p-4 text-sm text-gray-500">Loading repositories...</li>
                             ) : filteredRepoList.length === 0 ? (
                                 <li className="p-4 text-sm text-gray-500">No repositories found.</li>
                             ) : (
-                                filteredRepoList.map((repo) => (
-                                    <li
-                                        key={repo.id}
-                                        className={`p-4 border-b hover:bg-gray-100 cursor-pointer ${selectedRepo?.id === repo.id ? "bg-gray-100 font-medium" : ""}`}
-                                        onClick={() => setSelectedRepo(repo)}
-                                    >
-                                        {repo.full_name}
-                                    </li>
-                                ))
+                                filteredRepoList.map((repo) => {
+                                    const isAlreadyAdded = addedRepoIds.includes(repo.id);
+                                    return (
+                                        <li
+                                            key={repo.id}
+                                            className={`p-4 border-b hover:bg-gray-100 cursor-pointer flex items-center justify-between gap-2 min-w-0 ${selectedRepo?.id === repo.id ? "bg-gray-100 font-medium" : ""}`}
+                                            onClick={() => setSelectedRepo(repo)}
+                                        >
+                                            <span className="truncate min-w-0">{repo.full_name}</span>
+                                            {isAlreadyAdded && (
+                                                <Badge variant="secondary" className="text-[10px] shrink-0">
+                                                    Added
+                                                </Badge>
+                                            )}
+                                        </li>
+                                    );
+                                })
                             )}
                         </ul>
                     </div>
-                    <DialogFooter className="flex items-center justify-between sm:justify-between gap-3">
+                    <DialogFooter className="flex flex-wrap items-center justify-between sm:justify-between gap-3 w-full min-w-0">
                         <Button
                             type="button"
                             variant="ghost"

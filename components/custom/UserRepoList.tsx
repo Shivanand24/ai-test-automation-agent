@@ -61,6 +61,9 @@ export type TestCase = {
     targetRoute: string;
     targetDomain?: string;
     status?: string;
+    logs?: string;
+    sessionId?: string;
+    sessionUrl?: string;
 }
 
 type StatusData = {

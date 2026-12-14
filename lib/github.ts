@@ -12,18 +12,11 @@ export function resolveGithubRedirectUri(req: NextRequest): string {
     const requestOrigin = req.nextUrl.origin;
     const envRedirectUri = process.env.GITHUB_REDIRECT_URI?.trim();
 
-    if (!envRedirectUri) {
-        return `${requestOrigin}/api/github/callback`;
+    if (envRedirectUri && envRedirectUri.startsWith(requestOrigin)) {
+        return envRedirectUri;
     }
 
-    const isLocalRequest =
-        requestOrigin.includes("localhost") || requestOrigin.includes("127.0.0.1");
-    const envIsLocal =
-        envRedirectUri.includes("localhost") || envRedirectUri.includes("127.0.0.1");
-
-    return isLocalRequest === envIsLocal
-        ? envRedirectUri
-        : `${requestOrigin}/api/github/callback`;
+    return `${requestOrigin}/api/github/callback`;
 }
 
 /**

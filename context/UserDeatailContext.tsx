@@ -11,9 +11,11 @@ export type UserDetails = {
 export type UserDetailContextType = {
     userDetails: UserDetails | undefined;
     setUserDetails: Dispatch<SetStateAction<UserDetails | undefined>>;
+    userError: string | null;
 };
 
 export const UserDeatailContext = createContext<UserDetailContextType>({
     userDetails: undefined,
     setUserDetails: () => {},
+    userError: null,
 });

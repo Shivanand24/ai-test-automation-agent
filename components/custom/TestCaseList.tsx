@@ -4,8 +4,15 @@ import { TestCase } from "./UserRepoList";
 import { Checkbox } from "../ui/checkbox";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 
-import { RefreshCw, Play } from "lucide-react";
+import { RefreshCw, Play, Terminal, ExternalLink } from "lucide-react";
 import TestCaseSettingDialog from "./TestCaseSettingDialog";
 import TestCaseExecutionModel from "./TestCaseExecutionModel";
 
@@ -18,6 +25,7 @@ type Props = {
 function TestCaseList({ testCases, defaultTargetDomain, onReload }: Props) {
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [isExecutionModelOpen, setIsExecutionModelOpen] = useState(false);
+    const [viewingLogsTestCase, setViewingLogsTestCase] = useState<TestCase | null>(null);
 
     const selectedTestCases = useMemo(
         () => testCases.filter((tc) => selectedIds.includes(tc.id)),
@@ -68,7 +76,7 @@ function TestCaseList({ testCases, defaultTargetDomain, onReload }: Props) {
                             </div>
                         </div>
 
-                        <div className="gap-4 flex items-center">
+                        <div className="gap-3 flex items-center">
                             <Badge variant="secondary">
                                 {testCase?.type}
                             </Badge>
@@ -80,6 +88,17 @@ function TestCaseList({ testCases, defaultTargetDomain, onReload }: Props) {
                                 <Badge className="bg-gray-100 text-gray-700 font-normal hover:bg-gray-200 capitalize">
                                     {testCase?.status === 'generated' || !testCase?.status ? 'pending' : testCase?.status}
                                 </Badge>
+                            )}
+
+                            {(testCase?.logs || testCase?.sessionUrl) && (
+                                <Button
+                                    size="icon"
+                                    variant="outline"
+                                    title="View last execution logs"
+                                    onClick={() => setViewingLogsTestCase(testCase)}
+                                >
+                                    <Terminal className="h-4 w-4" />
+                                </Button>
                             )}
 
                             <TestCaseSettingDialog testCase={testCase} setReload={onReload} />
@@ -109,6 +128,37 @@ function TestCaseList({ testCases, defaultTargetDomain, onReload }: Props) {
                     onReload={onReload}
                 />
             )}
+
+            <Dialog
+                open={Boolean(viewingLogsTestCase)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingLogsTestCase(null);
+                }}
+            >
+                <DialogContent className="max-w-3xl">
+                    <DialogHeader>
+                        <DialogTitle>{viewingLogsTestCase?.title} — Last Execution Logs</DialogTitle>
+                        <DialogDescription>
+                            Status: {viewingLogsTestCase?.status || "unknown"}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {viewingLogsTestCase?.sessionUrl && (
+                        <a
+                            href={viewingLogsTestCase.sessionUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                        >
+                            Open Browserbase Session Replay <ExternalLink className="h-3 w-3" />
+                        </a>
+                    )}
+
+                    <div className="bg-[#0a0a0a] text-gray-200 rounded-lg p-4 font-mono text-xs max-h-80 overflow-y-auto whitespace-pre-wrap">
+                        {viewingLogsTestCase?.logs || "No logs recorded for this test case yet."}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
