@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { eq, sql } from 'drizzle-orm';
-import { stripe } from '@/lib/stripe';
+import { getStripe } from '@/lib/stripe';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 
@@ -11,6 +11,7 @@ export async function POST(req: Request) {
   let event;
 
   try {
+    const stripe = getStripe();
     event = stripe.webhooks.constructEvent(
       body,
       sig,
